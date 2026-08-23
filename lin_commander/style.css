@@ -1,0 +1,114 @@
+/* Lin Commander
+ *
+ * The colours here are the load-bearing ones: the pale-blue cursor band and the
+ * red marks are how you tell "where I am" from "what I have chosen", which is
+ * the whole Total Commander idiom. They are pinned rather than taken from the
+ * theme's accent so the two never collide.
+ */
+
+/* The cursor. #b8d9fa is NSColor(calibratedRed: 0.72, green: 0.85, blue: 0.98)
+ * from PaneView.swift:14-16 — a pale blue that keeps row text legible instead
+ * of the saturated system selection colour. */
+columnview.lc-table > listview > row:selected,
+columnview.lc-table > listview > row:selected:focus,
+columnview.lc-table > listview > row:selected:hover,
+columnview.lc-table > listview > row:selected:focus-within {
+  background-color: #b8d9fa;
+  background-image: none;
+}
+
+/* The tint is designed for a light background, so pin the text dark too. That
+ * keeps a selected row readable even if the desktop forces a dark theme. */
+columnview.lc-table > listview > row:selected cell,
+columnview.lc-table > listview > row:selected cell label {
+  color: #1c1c1c;
+}
+
+/* Marked rows: red and semibold, and they stay red when the cursor is on them
+ * (PaneView.swift:21-24 returns .red regardless of selection). */
+.lc-marked {
+  color: #c01c28;
+  font-weight: 600;
+}
+columnview.lc-table > listview > row:selected cell label.lc-marked {
+  color: #a51d2d;
+}
+
+/* Hidden files are dimmed; the Ext/Size/Modified columns are dimmed always. */
+.lc-dim {
+  opacity: 0.55;
+}
+
+/* Symlinks are italic (PaneView.swift:216). */
+.lc-symlink {
+  font-style: italic;
+}
+
+/* Sizes and dates line up column-wise. */
+.lc-numeric {
+  font-feature-settings: "tnum";
+  font-variant-numeric: tabular-nums;
+}
+
+/* The active pane: a 2pt orange border and a tinted header
+ * (PaneView.swift:61-64 and :96). */
+.lc-pane {
+  border: 2px solid transparent;
+}
+.lc-pane.lc-active {
+  border-color: #ff7800;
+}
+.lc-pane.lc-active .lc-pane-header {
+  background-color: rgba(255, 120, 0, 0.12);
+}
+
+/* The one back control, and deliberately the loudest thing in the header. */
+.lc-up-arrow {
+  color: #e01b24;
+}
+.lc-up-arrow:disabled {
+  opacity: 0.25;
+}
+
+/* Breadcrumbs: small, with the last one carrying the weight. */
+.lc-crumb {
+  font-size: 11px;
+  padding: 1px 3px;
+  min-height: 0;
+  min-width: 0;
+}
+.lc-crumb-current {
+  font-weight: 600;
+}
+.lc-crumb-sep {
+  opacity: 0.4;
+}
+
+.lc-footer,
+.lc-small {
+  font-size: 11px;
+}
+.lc-tiny {
+  font-size: 10px;
+}
+.lc-marked-count {
+  color: #c01c28;
+}
+.lc-cursor-count {
+  color: #c06000;
+}
+
+/* The centre strip between the panes. */
+.lc-center-bar {
+  padding: 0 4px;
+}
+.lc-center-button label {
+  font-size: 8px;
+}
+
+/* A pane being hovered during a drag. */
+.lc-drop-target {
+  outline: 3px solid @accent_color;
+  outline-offset: -3px;
+  background-color: alpha(@accent_color, 0.08);
+}

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Lin Commander
+GenericName=File Manager
+Comment=Two-pane file manager
+Exec=/home/darius/Lin_Commander/lin-commander %U
+Icon=system-file-manager
+Terminal=false
+Categories=System;FileTools;FileManager;GTK;
+Keywords=file;manager;commander;dual;pane;
+StartupNotify=true
+StartupWMClass=lin-commander
