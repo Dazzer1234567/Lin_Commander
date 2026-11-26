@@ -1,9 +1,8 @@
-"""Lin Commander — a two-pane file manager for Linux.
+"""Lin Commander - a two-pane file manager for Linux.
 
-A feature-for-feature port of MAC Commander (Swift/SwiftUI, macOS) to
-Python 3 + GTK4/libadwaita. The Swift source it was ported from lives in
-Workspace/Mac_Commander_orig_code/ and is referenced by file:line throughout,
-since it is the behavioural spec.
+A port of DAZ Commander (C#/WPF, Windows) to Python 3 + GTK4, with the same
+interface and the same features. The Windows source it was ported from is the
+behavioural spec: github.com/Dazzer1234567/DAZ_Commander.
 """
 
 import gi
@@ -14,5 +13,5 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 gi.require_version("Adw", "1")
 
-__version__ = "1.0.0"
+__version__ = "2.0.0"
 APP_ID = "uk.co.dazza.LinCommander"

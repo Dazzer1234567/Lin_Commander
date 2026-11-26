@@ -1,213 +1,172 @@
 # Lin Commander
 
-A two-pane file manager for Linux, in the Total Commander style.
+A two-pane file manager for Linux, in the Total Commander tradition.
 
-This is a port of [MAC Commander](https://github.com/Dazzer1234567/MAC_Commander) — a macOS
-app written in Swift/SwiftUI — rebuilt in Python 3 + GTK4/libadwaita. SwiftUI
-does not exist outside Apple platforms and the original leans on `NSWorkspace`,
-`NSPasteboard`, `NSEvent` monitors and `FileManager.trashItem`, so nothing could
-be recompiled. Every behaviour was ported by reading the Swift source rather
-than the Mac README, which turned out to understate the app in six places (see
-[Differences from the Mac version](#differences-from-the-mac-version)).
+Lin Commander is the Linux port of [DAZ Commander](https://github.com/Dazzer1234567/DAZ_Commander)
+(C#/WPF, Windows), rebuilt in Python 3 + GTK4. It has the same interface and the same
+features: the same bars, buttons, keys, dialogs, colours and wording. The DAZ source code
+was the spec, not its README, which lags behind the code. Where Windows has no Linux
+equivalent the nearest one is used; these are listed under
+[Differences from DAZ Commander](#differences-from-daz-commander).
 
-## Installing
-
-```sh
-sudo apt install gir1.2-gtk-4.0 gir1.2-adw-1 libarchive-tools
-./install.sh          # adds it to the desktop menu; user-local, no root
-```
-
-`libarchive-tools` provides **`bsdtar`**, which is what makes archive browsing
-work. GNU `tar` is not a substitute — it cannot read zip, 7z, iso or rar.
-
-Optional, for running the test suite headlessly: `sudo apt install python3-pytest xvfb`.
-
-There is nothing to compile and no Python packages to install; the app uses only
-what `python3-gi` already provides.
-
-## Running
+## Installing and running
 
 ```sh
-./lin-commander                       # or: python3 -m lin_commander
-./lin-commander ~/Documents ~/Music    # open the two panes at given folders
+sudo apt install gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-rsvg-2.0
+./install.sh                        # adds it to the desktop menu; user-local, no root
+./lin-commander                     # or: python3 -m lin_commander
+./lin-commander ~/Documents ~/Music # open the two panes at given folders
 ```
 
-## The idea
+Nothing needs compiling and no Python packages need installing. Zip support is Python's
+own `zipfile`.
 
-Two panes side by side. One is active — it has an orange border. Everything you
-do happens *from* the active pane *to* the other one, so copying is F5 rather
-than a drag across the screen.
-
-**The cursor and marks are different things.** The cursor is the pale blue
-highlight; it is just where you are. Marks are what you make with the space bar,
-and they show up red. Commands act on the marks, falling back to the cursor when
-nothing is marked. That means you can wander around with the arrow keys, marking
-things as you go, then hit F5 once.
-
-## Keyboard
-
-Everything the Mac version bound to ⌘ is on Ctrl here. F-keys are unchanged.
-A few Linux conventions are added alongside, marked **+**.
+## The window, top to bottom
 
 | | |
 |---|---|
-| **Switch pane** | `Tab` · `Ctrl+\` |
-| Enter folder / open file | `Return` · `Ctrl+↓` |
-| Enclosing folder | `Backspace` · `Ctrl+↑` · **+** `Alt+↑` |
-| Back / Forward | `Ctrl+[` / `Ctrl+]` · **+** `Alt+←` / `Alt+→` |
-| Home | `Ctrl+Shift+H` |
-| Refresh both panes | `Ctrl+R` |
-| **Mark / unmark** | `Space` |
-| Mark a range | `Shift+click` |
-| Mark all / invert / none | `Ctrl+Alt+A` / `Ctrl+Alt+I` / `Ctrl+Alt+U` |
-| Select all / invert / none | `Ctrl+A` / `Ctrl+Shift+A` / `Ctrl+Shift+D` |
-| Rename | `F2` · `Ctrl+Shift+E` |
-| Copy to other pane | `F5` · `Ctrl+Shift+C` |
-| Move to other pane | `F6` · `Ctrl+Shift+M` |
-| New folder | `F7` · `Ctrl+Shift+N` |
-| Move to Trash | `F8` · `Ctrl+Delete` |
-| Undo | `Ctrl+Z` |
-| Look inside an archive | `Ctrl+Y` |
-| Extract to other pane | `Ctrl+E` |
-| Filter this folder | `Ctrl+F` |
-| Show hidden files | `Ctrl+Shift+.` · **+** `Ctrl+H` |
-| Swap panes | `Ctrl+U` |
-| Point other pane here | `Ctrl+Shift+=` |
-| Equal pane widths | `Ctrl+Alt+=` |
-| Bookmark this folder | `Ctrl+D` |
-| Link folder to the top bar | `Ctrl+L` |
-| Copy name / full path | `Ctrl+Alt+P` / `Ctrl+Alt+F` |
-| Show in file manager | `Ctrl+Shift+R` |
-| Open terminal here | `Ctrl+Shift+T` |
-| Keyboard shortcuts | `F1` |
+| **Settings menu** | Multi-rename tool (`Ctrl+M`), Colours (Dark / Light), Interface size (75%–200% in steps of 25%, Bigger `Ctrl++`, Smaller `Ctrl+-`, 100% `Ctrl+0`), Show hidden files (`Ctrl+H`) |
+| **Workspace toolbar** | Workspace picker (right-click it to rename or delete), shortcut buttons, then the tool buttons: `+` adds another row of shortcuts, pack, unpack, find, the pencil rearranges the bar, the cog manages workspaces |
+| **Extra shortcut rows** | Each one has a `−` that removes it; its shortcuts move up to the row above |
+| **Saved layouts** | One button per remembered pair of folders; `+` saves both panes as they are now |
+| **Panes** | Drive list and free space, `U` (up), an editable path box, the file list (Name, Ext, Size, Date, Attr), and a summary line |
+| **Centre strip** | `V`, Match (`=`), Quick folder (`↓`), Scratchpad (`T`), copy name (`P`), copy full path (`FP`), Find. Folders and programs can be dropped onto it. The pencil at the foot rearranges it. The strip is also the splitter: drag it to resize the panes |
+| **Command line** | Runs in the active pane's folder. `cd <path>` moves the pane |
+| **Function keys** | F3 View, F4 Edit, F5 Copy, F6 Move, F7 NewDir, F8 Delete, Alt+F4 Exit |
 
-`Space`, `Backspace`, `Tab` and `Return` are handled by the pane itself rather
-than being application shortcuts. An application shortcut fires even while a
-text field has focus, and you would never be able to type a space into the
-filter box or a rename field.
+Long copies, moves, deletes, packs and unpacks show a small progress box in the bottom-right
+corner after 0.4 seconds. It never takes the keyboard; only its own Cancel button stops the
+operation. Several boxes stack upwards, and each can be dragged by its title.
 
-## Archives
+## Keys
 
-Press `Return` on a `.zip`, `.tar.gz`, `.7z` and you go *inside* it. Nothing is
-unpacked: the listing is read from the archive's table of contents, so even a
-large archive opens instantly. Filtering, marking and sorting all work in there,
-and the breadcrumb reads as one continuous route — `Documents › backup.zip › src`.
+| Key | Action |
+| --- | --- |
+| `Tab` | Switch pane |
+| `Enter` | Open folder or zip file, or launch file |
+| `Backspace` | Delete a filter character, or go up a level |
+| `Space` / `Insert` | Mark (Insert also moves down) |
+| `Ctrl+A`, `Num *` | Mark all, invert marks |
+| `Num +` / `Num -` | Mark / unmark by wildcard (`*.txt;*.log`) |
+| `Esc` | Clear the filter, then the marks |
+| *letters* | Filter the pane to names starting with them; the cursor goes to the newest folder |
+| `F3` / `F4` | View (text or hex) / edit |
+| `F5` / `F6` | Copy / move to the other pane |
+| `Alt+F5` / `Alt+F9` | Pack into a zip file / unpack zip files |
+| `Alt+F7` | Find files |
+| `F2`, `Shift+F6` | Rename in place, with the name selected but not the extension |
+| `F7` | New folder, named after the folder under the cursor |
+| `F8` / `Delete` | Move to the Trash |
+| `Shift+F8` / `Shift+Delete` | Delete permanently |
+| `Alt+Enter` | Properties (the file manager's window) |
+| `Alt+F1` / `Alt+F2` | Drive list for the left / right pane |
+| `Ctrl+Left` / `Ctrl+Right` | Show the highlighted folder in the other pane |
+| `Ctrl+U` / `Ctrl+R` | Swap panes / refresh both |
+| `Ctrl+Shift+C` / `Ctrl+Shift+E` | Terminal / file manager in the active pane's folder |
 
-Archives are read-only. Copying out is allowed; renaming, deleting or moving
-inside one is refused with an explanation. Opening a file inside extracts a
-throwaway copy to the cache directory and opens that, so edits do not travel
-back into the archive.
+## Mouse
 
-`Ctrl+Y` peeks at the top level without going in. `Ctrl+E` extracts to the other
-pane, each archive into its own folder named after it.
-
-Handled: zip, jar, war, ipa, cbz, tar, tgz, tbz, tbz2, txz, tzst, gz, bz2, xz,
-zst, lz4, 7z, rar, cbr, iso, cpio, ar, lha, lzh.
-
-## Deleting is always recoverable
-
-`F8` moves things to the XDG trash — the same one your desktop's file manager
-uses — so anything deleted can be restored. Nothing is ever unlinked. Replacing
-a file during a copy also trashes the old one first, and undoing a copy trashes
-what the copy created.
-
-Two consequences worth knowing:
-
-- Trashing only works on filesystems that have a trash directory. On `/tmp`
-  (tmpfs here) or a FAT USB stick without `.Trash-1000`, the delete fails and
-  says so, rather than silently destroying the file.
-- Undo refuses to overwrite. If something new has appeared where a file used to
-  be, undo tells you instead of clobbering it.
-
-Undo remembers the last 20 operations.
-
-## Configuration
-
-`~/.config/lin-commander/`
-
-| File | What |
+| | |
 |---|---|
-| `bookmarks.json` | The bookmark menu |
-| `links.json` | Folders pinned to the top bar with `Ctrl+L` |
-| `settings.json` | Window size, and `terminal` |
+| Double-click | Open a folder or zip file, or launch a file |
+| Click, pause, click | Rename in place, with the caret where the second click landed |
+| Right-click | Mark the row |
+| `Ctrl`+click / `Shift`+click | Toggle one mark / mark a range |
+| Drag to the other pane | Copy; with `Ctrl` held at the drop, move |
+| Thumb buttons | Back goes up, forward goes into the highlighted folder |
+| `Ctrl`+click a shortcut, layout or strip button | Its properties |
 
-Set `"terminal"` in `settings.json` to override which terminal `Ctrl+Shift+T`
-opens; otherwise it tries `$TERMINAL`, then `x-terminal-emulator`, then a list of
-common ones. All three files are written atomically, and a corrupt one falls
-back to defaults rather than stopping the app from starting.
+Shortcuts are made by dragging a folder, program or file onto a bar. Files dropped onto a
+program's button are opened with that program.
 
-## Differences from the Mac version
+## Zip files, scratchpad, multi-rename, find
 
-Where the Mac README and the Mac code disagreed, the code won.
+These behave as described in the DAZ Commander README:
 
-1. **Marks have their own commands.** The Mac README lists only Select
-   All/Invert/None. The code also had Mark All, Invert Marks and Unmark All on
-   separate shortcuts, and it is *marks* that commands act on.
-2. Extracting the same archive twice gives `name 2`, which the Mac README does
-   not mention.
-3. The Mac README says `Delete` goes up a level; the code binds Backspace.
-4. `Home` and `Equal Pane Widths` exist in the Mac app but are absent from its
-   shortcut table.
+- **Zip files** can be entered like folders. You can copy out of them (asked once about
+  overwriting, before anything is written), view or open files inside them, pack with
+  Total Commander's options, and unpack with masks.
+- **Scratchpad** (`T`): each pane can turn into a plain-text editor. Text that is typed or
+  pasted is reduced to ISO 8859-1, so curly quotes, dashes and the like become plain
+  equivalents.
+- **Multi-rename tool**: masks with `[N] [E] [C] [d] [t] [P] [G]`, search and replace with
+  regular expressions, a live preview, and undo.
+- **Find files**: masks, text inside files, size and date limits. "Feed to listbox" shows
+  the results in the pane.
 
-Genuinely different on Linux:
+## Other computers
 
-- **Show in File Manager** uses the freedesktop `FileManager1` interface to
-  select the file. Not every desktop provides it — this Raspberry Pi does not —
-  in which case it falls back to opening the enclosing folder, without the file
-  selected.
-- **macOS packages** (`.app`, `.rtfd`) have no Linux equivalent, so a directory
-  is simply a directory.
-- **Dragging between panes works here.** It was a known gap on macOS, where
-  making rows draggable broke clicking and double-clicking. GTK keeps those
-  gestures separate. Dropping onto a pane moves the files there.
-- **Rubber-band selection is off**, because it competes with dragging for the
-  same press-and-drag gesture. Marking with Space is the idiom this app is
-  built around.
-- The centre strip's direction arrow lives in the button label (`Copy ▸`)
-  rather than being a mirrored glyph, which at 15px was impossible to read.
+The drive list offers the computers on your **Tailscale** network (`tailscale status --json`).
+Picking one lists its shared folders. Shares are mounted through GVfs (`gio mount smb://…`),
+and paths read `//100.x.y.z/Share/folder`. A login is asked for when needed, and "Remember
+this login" stores it in the desktop's keyring. A Linux computer needs Samba to share
+anything.
+
+## Settings
+
+`~/.config/lin-commander/settings.json`, or a `settings.json` beside the program to make it
+portable. It holds the window, panes, theme, interface size, workspaces, shortcuts, layouts
+and the centre strip. A corrupt file is kept as `settings.json.bad`, and the app starts with
+defaults. Two keys have no button:
+
+- `"editor"`: the program F4 uses. Empty means the first of gnome-text-editor, gedit, kate,
+  mousepad and others that is installed.
+- `"terminal"`: the program `Ctrl+Shift+C` opens. Empty means `$TERMINAL`, then the usual
+  terminals.
+
+The icon library for shortcut buttons is the `buttons/` folder. Drop an `.ico` or `.svg` in
+and it appears in the picker. One-colour SVGs take the theme's text colour.
+
+## Differences from DAZ Commander
+
+| DAZ Commander (Windows) | Lin Commander |
+|---|---|
+| Recycle Bin | The desktop's Trash (XDG). A drive with no trash folder refuses to delete rather than unlinking |
+| Windows shell copy engine, which asks about each clash | The app's own engine. Clashes are found first and asked about once (Overwrite / Cancel = only what is not there yet), as DAZ already did for zip files |
+| Drive letters | `/`, your home folder, mounted volumes, then Tailscale computers |
+| Attributes `rahs` | `r` read-only, `x` executable (or `a` archive for zip entries), `h` hidden (dot-file), `l` symlink (or `s` system) |
+| `.exe` / `.lnk` shortcuts are icon-only | `.desktop` launchers, AppImages and executables are icon-only |
+| `V:\` drive button | The V button goes to a folder you choose: `Ctrl`+click it and use Browse |
+| Quick folder default `V:\zzzzzzz DOWNLOAD` | `~/Downloads` |
+| Explorer, `cmd`, shell property sheet | The file manager, a terminal, and the file manager's properties window (through `org.freedesktop.FileManager1`; not every desktop has it) |
+| Command line falls back to `cmd /k` | Falls back to running in a terminal that stays open |
+| Credential Manager | The desktop keyring, through GVfs |
+| Progress boxes are floating windows | Wayland does not let apps place windows, so the boxes float inside the main window, in the same corner |
+| Interface scale is a WPF LayoutTransform | Every size is multiplied by the scale and re-applied. Same effect, nothing is magnified |
+| Rename-in-place draws a stand-in caret inside the selected name | The caret is hidden while the name is selected; the keys behave the same |
 
 ## Tests
 
 ```sh
-python3 -m pytest tests/ -q
+python3 -m unittest discover -s tests -t .
 ```
 
-216 tests. The model layer — archive parsing, transfers, undo, sorting, marks —
-is tested with no display at all, which is deliberate: those are the parts that
-cannot be debugged by looking at the screen. Archive parsing is checked against
-real zip, tar.gz and 7z files produced by the real tools, and the trash test
-does a genuine round-trip through `~/.local/share/Trash` including the
-`.trashinfo` record that makes Restore work.
-
-`tests/test_gui_smoke.py` builds the actual window under Xvfb and drives it, to
-catch what only a realised widget tree shows.
+128 tests. The model layer (listing, sorting, multi-rename, plain text, search, zip read,
+pack and unpack, copy/move/delete, network paths, settings) is tested without a display,
+ported case by case from DAZ Commander's tests. `tests/test_gui_smoke.py` builds the real
+window and drives copy, move, pack, unpack, delete, filtering, layouts, shortcuts, the
+scratchpad and the keys. It is skipped when there is no display.
 
 ## Layout
 
 ```
 lin_commander/
-  models/       no widgets anywhere in here, which is what makes it testable
-    archive.py, archive_index.py    bsdtar table-of-contents parsing
-    file_item.py, pane.py           one row; one pane and its list models
-    transfer.py                     copy/move/extract, conflicts, cancellation
-    state.py                        the two panes, every command, undo
-    bookmarks.py, paths.py, shell.py
+  models/   no widgets here, which is what makes it testable
+    file_item, lister, settings, progress, plain_text, rename_engine,
+    file_search, zip_folder, zip_packer, zip_unpacker, file_ops, network, shell
   views/
-    window.py, pane_view.py, center_bar.py, dialogs.py, actions.py, icons.py
-  style.css
+    window (menu, toolbar, layouts, panes), commands, center, file_panel,
+    theme (palettes and styles), ui, icons, progress, reorder
+    dialogs/  base (message, input), pack, unpack, search, viewer, login,
+              layout, workspaces, shortcut, icon_picker, multirename, pickers
+buttons/    the shortcut icon library
 ```
 
 ## Troubleshooting
 
-**The window renders oddly.** GTK 4.18 defaults to the Vulkan renderer, and the
-Pi's V3D Vulkan driver is not a safe bet, so the launcher asks for OpenGL. If
-that still misbehaves, the software renderer always works:
+**The window renders oddly.** The launcher asks GTK for OpenGL. The software renderer
+always works:
 
 ```sh
 GSK_RENDERER=cairo ./lin-commander
 ```
-
-Valid values on GTK 4.18 are `opengl`, `vulkan` and `cairo`. The old `gl` name
-was removed and only produces a warning before falling back.
-
-**"bsdtar is not installed."** `sudo apt install libarchive-tools`.

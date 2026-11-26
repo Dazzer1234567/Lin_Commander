@@ -6,3 +6,4 @@ __pycache__/
 # clone of its own repository — see Dazzer1234567/MAC_Commander — so it is not
 # duplicated here.
 Workspace/
+tests/gui/.cfg-test/

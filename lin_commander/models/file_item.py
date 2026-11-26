@@ -1,191 +1,139 @@
-"""One row in a pane, ported from FileItem.swift.
+"""One row in a file panel. Directories, files and the ".." entry all use this.
 
-A GObject rather than a plain dataclass for two reasons: Gio.ListStore needs a
-GType, and the `marked` flag must be notifiable so a cell can repaint itself
-without the whole list being rebuilt.
+Ported from DAZ Commander's Models/FileItem.cs. The Windows attribute bits are
+replaced by their nearest Linux meaning: read-only is "this user cannot write
+it", hidden is a leading dot, and the executable and symlink bits take the
+places Windows gives to archive and system. Entries read out of a zip file keep
+the DOS bits the archive stored, which is why ARCHIVE and SYSTEM still exist.
 """
 
 from __future__ import annotations
 
-import os
+import time
+from enum import IntEnum, IntFlag
 
-from gi.repository import Gio, GLib, GObject
+from gi.repository import GObject
 
-from . import paths
-from .archive_index import DISTANT_PAST, ArchiveNode
 
-# One enumerate_children pass supplies everything FileItem.resourceKeys asked
-# for (FileItem.swift:29-32).
-QUERY_ATTRIBUTES = ",".join((
-    "standard::name",
-    "standard::type",
-    "standard::size",
-    "standard::is-hidden",
-    "standard::is-backup",
-    "standard::is-symlink",
-    "standard::icon",
-    "standard::content-type",
-    "time::modified",
-))
+class Attr(IntFlag):
+    NONE = 0
+    READONLY = 1
+    HIDDEN = 2
+    SYSTEM = 4
+    DIRECTORY = 16
+    ARCHIVE = 32
+    EXECUTABLE = 64
+    LINK = 128
 
-# Themed icons are looked up per content type, not per file, so a directory of
-# 5,000 photos costs one lookup rather than 5,000.
-_icon_cache: dict[str, Gio.Icon] = {}
+
+class SortColumn(IntEnum):
+    NAME = 0
+    EXTENSION = 1
+    SIZE = 2
+    DATE = 3
+    ATTRIBUTES = 4
+
+
+def split_name(name: str, is_directory: bool) -> tuple[str, str]:
+    """Total Commander splits name and extension into separate columns, but only
+    for files, and a leading dot does not start an extension (".bashrc" is all
+    name). Returns (display name, extension without the dot).
+    """
+    if is_directory:
+        return name, ""
+    dot = name.rfind(".")
+    if dot > 0:
+        return name[:dot], name[dot + 1 :]
+    return name, ""
+
+
+def format_count(value: int) -> str:
+    """C#'s "N0": thousands separated by commas."""
+    return f"{value:,}"
 
 
 class FileItem(GObject.Object):
     __gtype_name__ = "LcFileItem"
 
-    # The only GObject property: cells bind to it to paint marks red.
-    #
-    # Always write it through `set_marked`. PyGObject emits notify:: on every
-    # assignment, changed or not, and marks are re-applied across the whole
-    # store after each reload — assigning directly would repaint every visible
-    # cell each time.
     marked = GObject.Property(type=bool, default=False)
+    editing = GObject.Property(type=bool, default=False)
 
     def __init__(
         self,
-        path: str,
-        name: str,
-        is_directory: bool,
-        is_symlink: bool,
-        is_hidden: bool,
-        size: int,
-        modified: float,
-        icon: Gio.Icon | None,
-        is_virtual: bool = False,
-        archive_path: str | None = None,
+        full_path: str,
+        file_name: str,
+        display_name: str | None = None,
+        extension: str | None = None,
+        is_directory: bool = False,
+        is_parent: bool = False,
+        size: int = 0,
+        modified: float = 0.0,
+        attributes: Attr = Attr.NONE,
     ):
         super().__init__()
-        self.path = path
-        self.name = name
+        self.full_path = full_path
+        self.file_name = file_name
+        if display_name is None or extension is None:
+            display, ext = split_name(file_name, is_directory)
+            display_name = display if display_name is None else display_name
+            extension = ext if extension is None else extension
+        self.display_name = display_name
+        self.extension = extension
         self.is_directory = is_directory
-        self.is_symlink = is_symlink
-        self.is_hidden = is_hidden
+        self.is_parent = is_parent
         self.size = size
+        # Seconds since the epoch, local time is applied when shown; 0 = unknown.
         self.modified = modified
-        self.icon = icon
-        # True for rows describing an entry inside an archive rather than a file
-        # on disk. Their `path` is an identifier, not something that can be
-        # opened, so anything touching the filesystem must check this first.
-        self.is_virtual = is_virtual
-        # Path within the archive, for virtual rows only.
-        self.archive_path = archive_path
-        self._collation_key: bytes | None = None
+        self.attributes = Attr(attributes)
+        # Set by the view; a Gdk.Paintable or None.
+        self.icon = None
 
-    def set_marked(self, value: bool) -> None:
-        """Assigns `marked` only when it actually changes, so notify:: fires
-        once per real transition rather than once per store sweep.
-        """
-        value = bool(value)
-        if value != self.marked:
-            self.marked = value
-
-    # --- derived display values (FileItem.swift:65-108) --------------------
+    # --- what the columns show -------------------------------------------
 
     @property
-    def navigable(self) -> bool:
-        """macOS also excluded packages (.app, .rtfd) here; Linux has no
-        equivalent concept, so a directory is simply navigable.
-        """
-        return self.is_directory
+    def size_text(self) -> str:
+        if self.is_parent:
+            return "<UP>"
+        if self.is_directory:
+            return "<DIR>"
+        return format_count(self.size)
 
     @property
-    def ext(self) -> str:
-        """Extension shown in its own column. Folders have none."""
-        return "" if self.navigable else paths.extension(self.name)
+    def date_text(self) -> str:
+        """Blank when there is no date to show: "..", a shared folder, an
+        unreadable entry."""
+        if self.is_parent or self.modified <= 0:
+            return ""
+        try:
+            return time.strftime("%d.%m.%Y  %H:%M", time.localtime(self.modified))
+        except (OverflowError, OSError, ValueError):
+            return ""
 
     @property
-    def base_name(self) -> str:
-        return self.name if self.navigable else paths.base_name(self.name)
+    def attr_text(self) -> str:
+        if self.is_parent:
+            return ""
+        a = self.attributes
+        first = "r" if a & Attr.READONLY else "-"
+        second = "x" if a & Attr.EXECUTABLE else "a" if a & Attr.ARCHIVE else "-"
+        third = "h" if a & Attr.HIDDEN else "-"
+        fourth = "l" if a & Attr.LINK else "s" if a & Attr.SYSTEM else "-"
+        return first + second + third + fourth
 
     @property
-    def collation_key(self) -> bytes:
-        """Key for the Name column's sort.
+    def is_hidden(self) -> bool:
+        return bool(self.attributes & (Attr.HIDDEN | Attr.SYSTEM))
 
-        `utf8_collate_key_for_filename` orders digit runs numerically, so
-        "file2" comes before "file10" — the same natural ordering
-        localizedStandardCompare gave the Mac version (PaneView.swift:209).
-        Computed once per row: the sorter asks for it O(n log n) times.
-        """
-        if self._collation_key is None:
-            self._collation_key = GLib.utf8_collate_key_for_filename(self.base_name, -1)
-        return self._collation_key
+    @staticmethod
+    def parent(parent_path: str) -> "FileItem":
+        return FileItem(
+            full_path=parent_path,
+            file_name="..",
+            display_name="..",
+            extension="",
+            is_directory=True,
+            is_parent=True,
+        )
 
-    @property
-    def display_size(self) -> str:
-        return paths.display_size(self.size, self.navigable)
-
-    @property
-    def display_date(self) -> str:
-        if self.modified == DISTANT_PAST:
-            return "—"
-        return GLib.DateTime.new_from_unix_local(int(self.modified)).format("%x %H:%M")
-
-    def __repr__(self) -> str:  # pragma: no cover - debugging aid
-        return f"<FileItem {self.path!r}>"
-
-
-def from_file_info(info: Gio.FileInfo, directory: str) -> FileItem:
-    """Builds a row from one enumerate_children result."""
-    name = info.get_name()
-    file_type = info.get_file_type()
-    is_symlink = info.get_is_symlink()
-
-    is_directory = file_type == Gio.FileType.DIRECTORY
-    if is_symlink and not is_directory:
-        # NOFOLLOW_SYMLINKS reports the link itself, but a symlink pointing at a
-        # folder must still be enterable — the Mac version followed links here.
-        is_directory = os.path.isdir(os.path.join(directory, name))
-
-    modified = info.get_modification_date_time()
-    return FileItem(
-        path=os.path.join(directory, name),
-        name=name,
-        is_directory=is_directory,
-        is_symlink=is_symlink,
-        # Gio's notion covers dotfiles *and* a directory's .hidden file, which
-        # is the closest thing to the Mac's isHiddenKey.
-        is_hidden=info.get_is_hidden() or info.get_is_backup(),
-        size=info.get_size(),
-        modified=modified.to_unix() if modified else DISTANT_PAST,
-        icon=info.get_icon(),
-    )
-
-
-def from_archive_node(node: ArchiveNode, archive: str) -> FileItem:
-    """A row standing for an entry inside an archive. The path is synthesised as
-    archive-path + inner-path: it never exists on disk, but it is stable and
-    unique, which is all the list needs for identity and selection
-    (FileItem.swift:37-48).
-    """
-    return FileItem(
-        path=archive + "/" + node.path,
-        name=node.name,
-        is_directory=node.is_directory,
-        is_symlink=False,
-        is_hidden=node.name.startswith("."),
-        size=node.size,
-        modified=node.modified,
-        icon=icon_for_name(node.name, node.is_directory),
-        is_virtual=True,
-        archive_path=node.path,
-    )
-
-
-def icon_for_name(name: str, is_directory: bool) -> Gio.Icon:
-    """Virtual rows have no file to ask about, so the icon comes from the name's
-    guessed content type instead of the path (FileItem.swift:90-95).
-    """
-    if is_directory:
-        key = "inode/directory"
-    else:
-        guessed, _ = Gio.content_type_guess(name, None)
-        key = guessed or "application/octet-stream"
-
-    icon = _icon_cache.get(key)
-    if icon is None:
-        icon = Gio.content_type_get_icon(key)
-        _icon_cache[key] = icon
-    return icon
+    def __repr__(self) -> str:  # helps test failures read
+        return f"FileItem({self.file_name!r})"

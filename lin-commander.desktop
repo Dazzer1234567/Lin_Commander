@@ -9,4 +9,4 @@ Terminal=false
 Categories=System;FileTools;FileManager;GTK;
 Keywords=file;manager;commander;dual;pane;
 StartupNotify=true
-StartupWMClass=lin-commander
+StartupWMClass=uk.co.dazza.LinCommander
