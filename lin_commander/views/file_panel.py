@@ -162,7 +162,14 @@ class FilePanel(Gtk.Box):
         drag = Gtk.DragSource()
         drag.set_actions(Gdk.DragAction.COPY | Gdk.DragAction.MOVE)
         drag.connect("prepare", self._drag_prepare)
+        # The click gesture runs in the capture phase and claims every press,
+        # which stops the press from ever reaching the bubble phase and denies
+        # it to every ungrouped gesture on the widget. So the drag source has
+        # to run in the same phase and share the click's claim, or no drag
+        # ever starts from the list.
+        drag.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         self.view.add_controller(drag)
+        drag.group(click)
 
         drop = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY | Gdk.DragAction.MOVE)
         drop.connect("motion", self._drop_motion)
